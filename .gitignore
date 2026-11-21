@@ -32,3 +32,6 @@ env/
 .vscode/
 *.swp
 *.swo
+
+# djorion.fi archive raw API dumps (regenerate with archive/fetch_archive.sh)
+archive/raw/

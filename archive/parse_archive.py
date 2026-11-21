@@ -1,0 +1,33 @@
+import json,glob,html,re,sys,collections,os
+D=sys.argv[1]
+SEP=re.compile(r"\s+[\-‐-―−]\s+")
+def txt(s): return html.unescape(re.sub(r'<[^>]+>','',s)).replace('\xa0',' ').strip()
+rows=[]; posts=0
+for f in sorted(glob.glob(D+'/raw/radio_*.json')):
+  for p in json.load(open(f)):
+    title=txt(p['title']['rendered'])
+    c=p['content']['rendered']
+    if not re.search(r'biisilist|playlist|soittolist',title,re.I) and c.count('djorion-link')<10 and len(SEP.findall(txt(c)))<10: continue
+    posts+=1
+    sec='?'
+    blocks=re.split(r'</p>|<p[^>]*>|<h\d[^>]*>|</h\d>',c)
+    for b in blocks:
+      lines=re.split(r'<br\s*/?>|\n',b)
+      for L in lines:
+        m=re.match(r'\s*<strong>(.*?)</strong>\s*$',L)
+        t=txt(L)
+        if not t: continue
+        if m or ('–' not in t and ' - ' not in t and len(t)<60 and not SEP.search(t)):
+          if m: sec=txt(m.group(1)) or sec
+          elif len(t)<45: sec=t
+          continue
+        parts=SEP.split(t,1)
+        if len(parts)!=2: continue
+        a,ti=[x.strip(' "“”') for x in parts]
+        a=re.sub(r'^\d{1,3}[.)]\s*','',a)
+        if not a or not ti or len(a)>80 or len(ti)>120: continue
+        if re.search(r'http|biisilist|YleX \d',t,re.I): continue
+        rows.append(dict(date=p['date'][:10],post=title,link=p['link'],section=sec,artist=a,title=ti))
+json.dump(rows,open(D+'/tracks.json','w'),ensure_ascii=False)
+print('posts',posts,'rows',len(rows))
+print(collections.Counter(r['section'] for r in rows).most_common(40))
