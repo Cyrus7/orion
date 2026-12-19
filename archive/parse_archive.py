@@ -2,12 +2,18 @@ import json,glob,html,re,sys,collections,os
 D=sys.argv[1]
 SEP=re.compile(r"\s+[\-‐-―−]\s+")
 COLON=re.compile(r"\s+:\s+")
-def split_colon(t):
-  # Fallback for "Artist : Title" lines without a dash; ignores colons in parentheses, links and social posts
-  if SEP.search(t) or re.search(r'://|[@#]',t): return None
-  for m in COLON.finditer(t):
+def split_outside(sep,t):
+  # Split at the first separator outside parentheses: "A (Feat. B – C) – Title"
+  for m in sep.finditer(t):
     if t.count('(',0,m.start())<=t.count(')',0,m.start()): return [t[:m.start()],t[m.end():]]
   return None
+def split_dash(t):
+  # With unbalanced parentheses, fall back to the first dash
+  return split_outside(SEP,t) or (SEP.split(t,1) if SEP.search(t) and t.count('(')!=t.count(')') else None)
+def split_colon(t):
+  # Fallback for "Artist : Title" lines without a separating dash; ignores links and social posts
+  if split_dash(t) or re.search(r'://|[@#]',t): return None
+  return split_outside(COLON,t)
 INVISIBLE=re.compile('[\u200b-\u200d\u2028\u2060\ufeff]')
 DATE=re.compile(r'\W*(\d{1,2}\.\s*)?\d{1,2}\.\d{4}\b')  # "25.01.2013 – XmiX: Mat Zo": link to another show
 HOURS=re.compile(r'\d{1,2}:\d{2}(\s*[\-‐-―−]\s*\d{1,2}:\d{2})?')
@@ -54,8 +60,8 @@ for f in files:
       near=[x[0] for x in found[max(0,i-2):i]+found[i+1:i+3]]
       numbered=n is not None and (sure or n-1 in near or n+1 in near)
       if numbered or n is None: t=bare
-      parts=split_colon(t) or SEP.split(t,1)
-      if len(parts)!=2: continue
+      parts=split_dash(t) or split_colon(t)
+      if not parts: continue
       a,ti=[x.strip(' "“”') for x in parts]
       if not a or not ti or HOURS.fullmatch(a) or NOT_ARTIST.fullmatch(a) or ti.strip('.')=='Yle Areena': continue
       # Long unnumbered lines are prose; numbered ones are mashup credits
