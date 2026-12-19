@@ -19,15 +19,15 @@ DATE=re.compile(r'\W*(\d{1,2}\.\s*)?\d{1,2}\.\d{4}\b')  # "25.01.2013 – XmiX: 
 HOURS=re.compile(r'\d{1,2}:\d{2}(\s*[\-‐-―−]\s*\d{1,2}:\d{2})?')
 NOT_ARTIST=re.compile(r'xmix|areena|uudelleenkuuntelu|toivo (musaa|biisi).*|kesäspecial #\d+',re.I)
 def split_index(t):
-  # -> (list number or None, is it certain, text without it)
+  # -> (list number or None, is it certain, is it bare ("4 X", not "4. X"), text without it)
   t=re.sub(r'^\s*\d{1,2}:\d{2}\s+(?=\w)','',t)  # mix timestamp
   m=re.match(r'[\s*]*(\d{1,3})(?:\s*[.)]\s*|:\s+|-\s+|\s+[\-‐-―−]\s+(?=.*\s[\-‐-―−]\s))(?=\S)',t)
-  if m: return int(m[1]),True,t[m.end():]
+  if m: return int(m[1]),True,False,t[m.end():]
   m=re.match(r'\s*(0\d|\d{1,2}(?=\s{2}|\t))\s+(?=\S)',t)
-  if m: return int(m[1]),True,t[m.end():]
+  if m: return int(m[1]),True,True,t[m.end():]
   m=re.match(r'\s*(\d{1,2})\s+(?=\S)',t)
-  if m: return int(m[1]),False,t[m.end():]
-  return None,False,t
+  if m: return int(m[1]),False,True,t[m.end():]
+  return None,False,False,t
 def txt(s): return html.unescape(re.sub(r'<[^>]+>','',s)).replace('\xa0',' ').strip()
 rows=[]; posts=0
 files=sorted(glob.glob(D+'/raw/radio_*.json'))
@@ -39,8 +39,8 @@ for f in files:
     if not re.search(r'biisilist|playlist|soittolist',title,re.I) and c.count('djorion-link')<10 and len(SEP.findall(txt(c)))<10: continue
     posts+=1
     sec='?'
-    found=[]  # (list number, is it certain, line without the number, line, section)
-    blocks=re.split(r'</p>|<p[^>]*>|<h\d[^>]*>|</h\d>',c)
+    found=[]  # (list number, is it certain, is it bare, line without the number, line, section)
+    blocks=re.split(r'</?(?:p|h\d|li|ul|ol)(?:\s[^>]*)?>',c)
     for b in blocks:
       lines=re.split(r'<br\s*/?>|\n',b)
       for L in lines:
@@ -55,11 +55,11 @@ for f in files:
         t=INVISIBLE.sub('',t).strip()
         if DATE.match(t) or re.search(r'http|biisilist|YleX \d',t,re.I): continue
         found.append((*split_index(t),t,sec))
-    for i,(n,sure,bare,t,sec) in enumerate(found):
+    for i,(n,sure,_,rest,t,sec) in enumerate(found):
       # "4 Strings" is an artist, "4 Tomcraft" between 3 and 5 is a list number
-      near=[x[0] for x in found[max(0,i-2):i]+found[i+1:i+3]]
+      near=[x[0] for x in found[max(0,i-2):i]+found[i+1:i+3] if x[2]]
       numbered=n is not None and (sure or n-1 in near or n+1 in near)
-      if numbered or n is None: t=bare
+      if numbered or n is None: t=rest
       parts=split_dash(t) or split_colon(t)
       if not parts: continue
       a,ti=[x.strip(' "“”') for x in parts]
