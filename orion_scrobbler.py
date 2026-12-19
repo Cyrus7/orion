@@ -608,7 +608,8 @@ def parse_tracks_from_raw(raw_lines, debug=False):
     raw = merge_k_system(raw)
 
     raw = join_artist_fragments(raw)
-    tracks = []
+    found = []        # (line index, artist, title), sorted into page order below
+    consumed = set()  # line indices already used as half of a stitched pair
 
     def ok_line(s: str) -> bool:
         if not s:
@@ -630,6 +631,11 @@ def parse_tracks_from_raw(raw_lines, debug=False):
         nxt  = raw[i + 1] if i + 1 < len(raw) else ""
 
         if not (ok_line(prev) and ok_line(nxt)):
+            continue
+
+        # A dash between two complete "Artist – Title" lines is just a divider.
+        # One such neighbour is normal: "Andy C" / "–" / "X (Feat. Mali – Koa)"
+        if parse_track(prev) and parse_track(nxt):
             continue
 
         prev_c = clean_piece(prev)
@@ -657,12 +663,13 @@ def parse_tracks_from_raw(raw_lines, debug=False):
         if not artist or not title:
             continue
 
-        tracks.append((artist, title))
+        found.append((i, artist, title))
+        consumed.update((i - 1, i + 1))
 
     # ---- also parse lines that already spell out "Artist – Title" on one
     # line (e.g. mashup/XmiX credits that aren't split across <br>s) ----
-    for line in raw:
-        if DASH_ONLY_RE.match(line):
+    for i, line in enumerate(raw):
+        if i in consumed or DASH_ONLY_RE.match(line):
             continue  # handled by the stitching pass above
         if not SEP_RE.search(line):
             continue
@@ -671,15 +678,18 @@ def parse_tracks_from_raw(raw_lines, debug=False):
             continue
         artist, title = tidy_artist_title(*parsed)
         if artist and title:
-            tracks.append((artist, title))
+            found.append((i, artist, title))
 
-    # Deduplicate
-    seen, dedup = set(), []
-    for a, t in tracks:
+    # Page order = play order
+    found.sort(key=lambda f: f[0])
+
+    # Drop back-to-back duplicates only; a track can be played twice in a show
+    dedup, prev_key = [], None
+    for _, a, t in found:
         key = (a.lower(), t.lower())
-        if key not in seen:
-            seen.add(key)
+        if key != prev_key:
             dedup.append((a, t))
+        prev_key = key
 
     if debug:
         print(f"parse_tracks_from_raw(): raw={len(raw)} → tracks={len(dedup)}")
