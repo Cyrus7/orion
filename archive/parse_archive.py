@@ -10,7 +10,9 @@ def split_colon(t):
   return None
 def txt(s): return html.unescape(re.sub(r'<[^>]+>','',s)).replace('\xa0',' ').strip()
 rows=[]; posts=0
-for f in sorted(glob.glob(D+'/raw/radio_*.json')):
+files=sorted(glob.glob(D+'/raw/radio_*.json'))
+if not files: sys.exit(f'no {D}/raw/radio_*.json files; run fetch_archive.sh first (tracks.json left unchanged)')
+for f in files:
   for p in json.load(open(f)):
     title=txt(p['title']['rendered'])
     c=p['content']['rendered']
@@ -36,6 +38,7 @@ for f in sorted(glob.glob(D+'/raw/radio_*.json')):
         if not a or not ti or len(a)>80 or len(ti)>120: continue
         if re.search(r'http|biisilist|YleX \d',t,re.I): continue
         rows.append(dict(date=p['date'][:10],post=title,link=p['link'],section=sec,artist=a,title=ti))
+if not rows: sys.exit('no tracks parsed (tracks.json left unchanged)')
 json.dump(rows,open(D+'/tracks.json','w'),ensure_ascii=False)
 print('posts',posts,'rows',len(rows))
 print(collections.Counter(r['section'] for r in rows).most_common(40))
