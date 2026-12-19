@@ -633,6 +633,11 @@ def parse_tracks_from_raw(raw_lines, debug=False):
         if not (ok_line(prev) and ok_line(nxt)):
             continue
 
+        # A dash between two complete "Artist – Title" lines is just a divider.
+        # One such neighbour is normal: "Andy C" / "–" / "X (Feat. Mali – Koa)"
+        if SEP_RE.search(prev) and SEP_RE.search(nxt):
+            continue
+
         prev_c = clean_piece(prev)
         nxt_c  = clean_piece(nxt)
         if not prev_c or not nxt_c:

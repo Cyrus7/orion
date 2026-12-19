@@ -1,6 +1,13 @@
 import json,glob,html,re,sys,collections,os
 D=sys.argv[1]
 SEP=re.compile(r"\s+[\-‐-―−]\s+")
+COLON=re.compile(r"\s+:\s+")
+def split_colon(t):
+  # Fallback for "Artist : Title" lines without a dash; ignores colons in parentheses, links and social posts
+  if SEP.search(t) or re.search(r'://|[@#]',t): return None
+  for m in COLON.finditer(t):
+    if t.count('(',0,m.start())<=t.count(')',0,m.start()): return [t[:m.start()],t[m.end():]]
+  return None
 def txt(s): return html.unescape(re.sub(r'<[^>]+>','',s)).replace('\xa0',' ').strip()
 rows=[]; posts=0
 for f in sorted(glob.glob(D+'/raw/radio_*.json')):
@@ -17,11 +24,12 @@ for f in sorted(glob.glob(D+'/raw/radio_*.json')):
         m=re.match(r'\s*<strong>(.*?)</strong>\s*$',L)
         t=txt(L)
         if not t: continue
-        if m or ('–' not in t and ' - ' not in t and len(t)<60 and not SEP.search(t)):
+        colon=None if m else split_colon(t)
+        if m or (not colon and '–' not in t and ' - ' not in t and len(t)<60 and not SEP.search(t)):
           if m: sec=txt(m.group(1)) or sec
           elif len(t)<45: sec=t
           continue
-        parts=SEP.split(t,1)
+        parts=colon or SEP.split(t,1)
         if len(parts)!=2: continue
         a,ti=[x.strip(' "“”') for x in parts]
         a=re.sub(r'^\d{1,3}[.)]\s*','',a)
