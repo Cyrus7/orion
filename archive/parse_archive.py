@@ -17,10 +17,10 @@ def split_colon(t):
 INVISIBLE=re.compile('[\u200b-\u200d\u2028\u2060\ufeff]')
 DATE=re.compile(r'\W*(\d{1,2}\.\s*)?\d{1,2}\.\d{4}\b')  # "25.01.2013 – XmiX: Mat Zo": link to another show
 HOURS=re.compile(r'\d{1,2}:\d{2}(\s*[\-‐-―−]\s*\d{1,2}:\d{2})?')
+TIMESTAMP=re.compile(r'^\s*\d{1,2}:\d{2}\s+(?=\w)')  # "00:53 Artist – Title" in mix tracklists
 NOT_ARTIST=re.compile(r'xmix|areena|uudelleenkuuntelu|toivo (musaa|biisi).*|kesäspecial #\d+',re.I)
 def split_index(t):
   # -> (list number or None, is it certain, is it bare ("4 X", not "4. X"), text without it)
-  t=re.sub(r'^\s*\d{1,2}:\d{2}\s+(?=\w)','',t)  # mix timestamp
   m=re.match(r'[\s*]*(\d{1,3})(?:\s*[.)]\s*|:\s+|-\s+|\s+[\-‐-―−]\s+(?=.*\s[\-‐-―−]\s))(?=\S)',t)
   if m: return int(m[1]),True,False,t[m.end():]
   m=re.match(r'\s*(0\d|\d{1,2}(?=\s{2}|\t))\s+(?=\S)',t)
@@ -54,12 +54,13 @@ for f in files:
           continue
         t=INVISIBLE.sub('',t).strip()
         if DATE.match(t) or re.search(r'http|biisilist|YleX \d',t,re.I): continue
+        t=TIMESTAMP.sub('',t)
         found.append((*split_index(t),t,sec))
     for i,(n,sure,_,rest,t,sec) in enumerate(found):
       # "4 Strings" is an artist, "4 Tomcraft" between 3 and 5 is a list number
       near=[x[0] for x in found[max(0,i-2):i]+found[i+1:i+3] if x[2]]
       numbered=n is not None and (sure or n-1 in near or n+1 in near)
-      if numbered or n is None: t=rest
+      if numbered: t=rest
       parts=split_dash(t) or split_colon(t)
       if not parts: continue
       a,ti=[x.strip(' "“”') for x in parts]
